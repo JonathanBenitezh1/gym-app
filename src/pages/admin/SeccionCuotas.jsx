@@ -47,11 +47,12 @@ function detalleVence(s) {
  * en una fecha, con días de gracia. Arriba aparecen los que pidieron un plan
  * desde la app: cobrarlo se los asigna.
  */
-export default function SeccionCuotas({ alExito, alError, confirmar }) {
+export default function SeccionCuotas({ alExito, alError, confirmar, filtroInicial = 'todos' }) {
   // Lo último, al instante (utils/memoria.js); se actualiza por detrás.
   const [datos, setDatos]       = useState(() => recordado('panel.cuotas')?.cuotas ?? null)
   const [planes, setPlanes]     = useState(() => recordado('panel.cuotas')?.planes ?? [])
-  const [filtro, setFiltro]     = useState('todos')
+  // El tablero abre la sección ya filtrada ("Pidieron plan", "En gracia").
+  const [filtro, setFiltro]     = useState(filtroInicial)
   const [busqueda, setBusqueda] = useState('')
   const [abierto, setAbierto]   = useState(null) // { id, modo: 'cobrar' | 'plan' | 'corregir' | 'historial' }
 

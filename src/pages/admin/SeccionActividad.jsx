@@ -10,6 +10,7 @@ const ACCIONES = {
   'pago.registrar':               { texto: 'registró el pago de su reserva', color: 'var(--color-alerta)' },
   'pago.confirmar':               { texto: 'confirmó el cobro a',            color: 'var(--color-exito)' },
   'reserva.cancelar':             { texto: 'canceló su reserva',             color: 'var(--color-texto-2)' },
+  'reserva.cancelar.panel':       { texto: 'canceló la reserva de',          color: 'var(--color-error)' },
   'clase.crear':                  { texto: 'creó la clase',                  color: 'var(--color-acento)' },
   'clase.editar':                 { texto: 'editó la clase',                 color: 'var(--color-texto-2)' },
   'clase.desactivar':             { texto: 'desactivó la clase',             color: 'var(--color-error)' },

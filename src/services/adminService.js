@@ -80,6 +80,11 @@ export const confirmarPagoEfectivo = async (id) => {
   const res = await axios.put(`${API}/admin/reservas/${id}/confirmar-pago`, {}, config())
   return res.data
 }
+// El mostrador cancela una reserva sin pagar (una paga, no).
+export const cancelarReservaAdmin = async (id) => {
+  const res = await axios.put(`${API}/admin/reservas/${id}/cancelar`, {}, config())
+  return res.data
+}
 export const obtenerProfesores = async () => {
   const res = await axios.get(`${API}/admin/profesores`, config())
   return res.data

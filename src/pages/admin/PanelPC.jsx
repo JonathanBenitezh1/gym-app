@@ -7,7 +7,7 @@ import {
   obtenerClases, crearClase, editarClase,
   crearHorario, editarHorario, eliminarHorario, obtenerHorariosAdmin,
   obtenerUsuarios, cambiarRol, restablecerPassword,
-  obtenerReservas, confirmarPagoEfectivo,
+  obtenerReservas, confirmarPagoEfectivo, cancelarReservaAdmin, obtenerCuotas,
   obtenerProfesores, verificarClase, cambiarEstadoUsuario, cambiarApto,
   crearCuentaPuerta, cerrarSesionesUsuario
 } from '../../services/adminService'
@@ -79,6 +79,20 @@ export default function PanelPC() {
   const [seccion, setSeccion]     = useState(() =>
     SECCIONES.some(s => s.id === params.get('seccion')) ? params.get('seccion') : 'panel')
   const { no_leidos: mensajesSinLeer } = useNoLeidos()
+  // El tablero lleva a una sección ya filtrada ("Pidieron plan", "Pendientes").
+  const [filtroDe, setFiltroDe]   = useState({})
+  const irA = useCallback((id, filtro) => {
+    setFiltroDe(f => ({ ...f, [id]: filtro }))
+    setSeccion(id)
+    window.scrollTo({ top: 0 })
+  }, [])
+  // Los socios con su plan, para contar lo que hay que atender (Cuotas los
+  // vuelve a pedir al abrirse; acá fallan en silencio).
+  const [cuotas, setCuotas]       = useState(() => recordado('panel.cuotas')?.cuotas?.socios ?? [])
+  const cargarCuotas = useCallback(() => {
+    obtenerCuotas().then(d => setCuotas(d.socios ?? [])).catch(() => {})
+  }, [])
+  useEffect(() => { cargarCuotas() }, [cargarCuotas])
   const [clases, setClases]       = useState(previo?.clases ?? [])
   const [horarios, setHorarios]   = useState(previo?.horarios ?? [])
   const [usuarios, setUsuarios]   = useState(previo?.usuarios ?? [])
@@ -130,8 +144,19 @@ export default function PanelPC() {
     nueva_reserva: recargarPronto,
     pago_confirmado: recargarPronto,
     reserva_cancelada: recargarPronto,
-    nuevo_pago: recargarPronto
+    nuevo_pago: recargarPronto,
+    plan_pedido: cargarCuotas
   })
+
+  // Lo que espera al mostrador, para el tablero y los numeritos de la barra.
+  const porHacer = useMemo(() => ({
+    cobrosAvisados: reservas.filter(r => r.estado === 'pendiente' && r.metodo === 'efectivo').length,
+    sinPagar: reservas.filter(r => r.estado === 'pendiente' && !r.metodo).length,
+    pedidos: cuotas.filter(c => c.plan_pedido_id).length,
+    enGracia: cuotas.filter(c => c.estado === 'gracia').length,
+    mensajes: mensajesSinLeer
+  }), [reservas, cuotas, mensajesSinLeer])
+  const numerito = { mensajes: porHacer.mensajes, cuotas: porHacer.pedidos, reservas: porHacer.cobrosAvisados }
 
   const salir = async () => {
     if (await confirmar({ titulo: '¿Cerrar sesión?', textoConfirmar: 'Cerrar sesión' })) {
@@ -178,11 +203,12 @@ export default function PanelPC() {
           {SECCIONES.map(s => (
             <button
               key={s.id}
-              onClick={() => setSeccion(s.id)}
+              onClick={() => irA(s.id)}
+              aria-current={seccion === s.id ? 'page' : undefined}
               className={`pildora ${seccion === s.id ? 'pildora-activa' : ''}`}
             >
               {s.texto}
-              {s.id === 'mensajes' && mensajesSinLeer > 0 && <span className="insignia insignia-error ml-1">{mensajesSinLeer}</span>}
+              {numerito[s.id] > 0 && <span className="insignia insignia-error ml-1">{numerito[s.id]}</span>}
             </button>
           ))}
         </div>
@@ -191,16 +217,16 @@ export default function PanelPC() {
       <main className="contenedor-ancho pt-5">
         {cargando ? (esperaLarga ? <SkeletonLista filas={4} /> : null) : (
           <>
-            {seccion === 'panel'    && <Tablero reservas={reservas} {...comunes} />}
+            {seccion === 'panel'    && <Tablero reservas={reservas} porHacer={porHacer} irA={irA} {...comunes} />}
             {seccion === 'numeros'  && <SeccionEstadisticas reservas={reservas} alError={avisarError} />}
             {seccion === 'clases'   && <SeccionClases clases={clases} profesores={profesores} {...comunes} />}
             {seccion === 'horarios' && <SeccionHorarios horarios={horarios} clases={clases} {...comunes} />}
             {seccion === 'planes'   && <SeccionPlanes clases={clases} horarios={horarios} {...comunes} />}
-            {seccion === 'cuotas'   && <SeccionCuotas alExito={exito} alError={avisarError} confirmar={confirmar} />}
+            {seccion === 'cuotas'   && <SeccionCuotas alExito={exito} alError={avisarError} confirmar={confirmar} filtroInicial={filtroDe.cuotas} />}
             {seccion === 'riesgo'   && <SeccionRiesgo alError={avisarError} />}
             {seccion === 'caja'     && <SeccionCaja alExito={exito} alError={avisarError} confirmar={confirmar} />}
             {seccion === 'usuarios' && <SeccionUsuarios usuarios={usuarios} {...comunes} />}
-            {seccion === 'reservas' && <SeccionReservas reservas={reservas} {...comunes} />}
+            {seccion === 'reservas' && <SeccionReservas reservas={reservas} filtroInicial={filtroDe.reservas} {...comunes} />}
             {seccion === 'rutinas'  && <SeccionRutinas alExito={exito} alError={avisarError} />}
             {seccion === 'mensajes' && <BandejaMensajes alError={avisarError} />}
             {seccion === 'biblioteca' && <SeccionBiblioteca alExito={exito} alError={avisarError} confirmar={confirmar} />}
@@ -216,7 +242,16 @@ export default function PanelPC() {
 
 // Al entrar, solo las reservas: lo que hay que cobrar y las últimas. Los
 // números de las reservas pasaron a Estadísticas (03/10/2026).
-function Tablero({ reservas, alExito, alError, alRecargar }) {
+function Tablero({ reservas, porHacer, irA, alExito, alError, alRecargar }) {
+  // Solo lo que tiene algo: un tablero lleno de ceros no dice nada.
+  const tareas = [
+    { cuenta: porHacer.pedidos,  uno: 'socio pidió un plan',      varios: 'socios pidieron un plan',  accion: 'Cobrar',    color: 'var(--color-acento)', ir: () => irA('cuotas', 'pedidos') },
+    { cuenta: porHacer.mensajes, uno: 'mensaje sin leer',         varios: 'mensajes sin leer',        accion: 'Responder', color: 'var(--color-acento)', ir: () => irA('mensajes') },
+    { cuenta: porHacer.enGracia, uno: 'plan vencido, en gracia',  varios: 'planes vencidos, en gracia', accion: 'Ver',     color: 'var(--color-alerta)', ir: () => irA('cuotas', 'gracia') },
+    { cuenta: porHacer.sinPagar, uno: 'reserva sin pagar',        varios: 'reservas sin pagar',       accion: 'Ver',       color: 'var(--color-alerta)', ir: () => irA('reservas', 'pendientes') }
+  ].filter(t => t.cuenta > 0)
+  const todoAlDia = tareas.length === 0 && porHacer.cobrosAvisados === 0
+
   const datos = useMemo(() => ({
     ultimas: reservas.filter(r => r.estado !== 'cancelado').slice(0, 8),
     aConfirmar: reservas.filter(r => r.estado === 'pendiente' && r.metodo === 'efectivo')
@@ -234,6 +269,31 @@ function Tablero({ reservas, alExito, alError, alRecargar }) {
 
   return (
     <div className="flex flex-col gap-5">
+
+      <section aria-labelledby="titulo-para-hacer">
+        <h2 id="titulo-para-hacer" className="titulo-seccion mb-3">Para hacer hoy</h2>
+        {todoAlDia ? (
+          <p className="tarjeta flex items-center gap-2.5 p-4 text-sm" style={{ color: 'var(--color-texto-2)' }}>
+            <span style={{ color: 'var(--color-exito)' }}><IconoCheck size={18} /></span>
+            Todo al día: no hay cobros, pedidos ni mensajes esperando.
+          </p>
+        ) : tareas.length > 0 && (
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {tareas.map(t => (
+              <li key={t.uno}>
+                <button
+                  onClick={t.ir}
+                  className="tarjeta tarjeta-interactiva flex h-full w-full items-center gap-3 p-4 text-left"
+                >
+                  <span className="text-3xl font-bold leading-none tabular-nums" style={{ color: t.color }}>{t.cuenta}</span>
+                  <span className="min-w-0 flex-1 text-sm leading-snug">{t.cuenta === 1 ? t.uno : t.varios}</span>
+                  <span className="shrink-0 text-xs font-semibold" style={{ color: 'var(--color-texto-3)' }}>{t.accion} ›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {datos.aConfirmar.length > 0 && (
         <section className="tarjeta p-4" style={{ borderColor: 'var(--color-alerta)' }}>
@@ -853,7 +913,7 @@ function SeccionUsuarios({ usuarios, alExito, alError, alRecargar, confirmar }) 
     const seguro = await confirmar(darDeBaja
       ? {
           titulo: `¿Dar de baja a ${u.nombre}?`,
-          mensaje: 'No va a poder entrar a la app. Sus reservas, pagos y rutinas quedan guardados, y lo podés reactivar cuando quieras.',
+          mensaje: 'No va a poder entrar a la app. Sus reservas sin pagar se cancelan y sus lugares quedan libres. Lo pagado, sus pagos y rutinas quedan guardados, y lo podés reactivar cuando quieras.',
           textoConfirmar: 'Dar de baja',
           peligroso: true
         }
@@ -865,9 +925,12 @@ function SeccionUsuarios({ usuarios, alExito, alError, alRecargar, confirmar }) 
     if (!seguro) return
 
     try {
-      await cambiarEstadoUsuario(u.id, !darDeBaja)
+      const r = await cambiarEstadoUsuario(u.id, !darDeBaja)
       await alRecargar()
-      alExito(darDeBaja ? `${u.nombre} quedó dado de baja` : `${u.nombre} quedó reactivado`)
+      const sueltas = r?.reservas_canceladas ?? 0
+      alExito(darDeBaja
+        ? `${u.nombre} quedó dado de baja${sueltas > 0 ? ` y se ${sueltas === 1 ? 'canceló 1 reserva' : `cancelaron ${sueltas} reservas`} sin pagar` : ''}`
+        : `${u.nombre} quedó reactivado`)
     } catch (err) {
       alError(err.response?.data?.error || 'No pudimos cambiar el estado del usuario')
     }
@@ -1132,8 +1195,8 @@ function ModalClaveTemporal({ datos, alCerrar, alExito }) {
 
 /* ═══ RESERVAS ═══════════════════════════════════════════ */
 
-function SeccionReservas({ reservas, alExito, alError, alRecargar, confirmar: pedirConfirmacion }) {
-  const [filtro, setFiltro] = useState('activas')
+function SeccionReservas({ reservas, alExito, alError, alRecargar, confirmar: pedirConfirmacion, filtroInicial = 'activas' }) {
+  const [filtro, setFiltro] = useState(filtroInicial)
   const [busqueda, setBusqueda] = useState('')
 
   const visibles = useMemo(() => {
@@ -1174,6 +1237,28 @@ function SeccionReservas({ reservas, alExito, alError, alRecargar, confirmar: pe
     }
   }
 
+  // Una reserva que nadie va a pagar: el mostrador la cancela y el lugar
+  // vuelve a estar libre. Antes solo podía hacerlo el socio.
+  const cancelar = async (r) => {
+    const seguro = await pedirConfirmacion({
+      titulo: `¿Cancelar la reserva de ${r.alumno}?`,
+      mensaje: `${r.clase}, ${diasCortos(r.dias)} ${hora(r.hora_inicio)}. El lugar queda libre para otro socio y a ${r.alumno} le llega el aviso. No se puede deshacer.`,
+      textoConfirmar: 'Cancelar reserva',
+      // "Cancelar" a secas, al lado de "Cancelar reserva", no se entiende.
+      textoCancelar: 'No, dejarla',
+      peligroso: true
+    })
+    if (!seguro) return
+
+    try {
+      await cancelarReservaAdmin(r.id)
+      await alRecargar()
+      alExito('Reserva cancelada: el lugar quedó libre')
+    } catch (err) {
+      alError(err.response?.data?.error || 'No pudimos cancelar la reserva')
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="tarjeta flex flex-col gap-3 p-4">
@@ -1183,6 +1268,7 @@ function SeccionReservas({ reservas, alExito, alError, alRecargar, confirmar: pe
           </span>
           <input
             className="campo pl-10"
+            aria-label="Buscar reservas"
             placeholder="Buscar por alumno, DNI o clase"
             value={busqueda}
             onChange={e => setBusqueda(e.target.value)}
@@ -1207,6 +1293,12 @@ function SeccionReservas({ reservas, alExito, alError, alRecargar, confirmar: pe
           · últimos 90 días y las que falta cobrar
         </span>
       </p>
+
+      {visibles.length === 0 && (
+        <p className="tarjeta p-4 text-sm" style={{ color: 'var(--color-texto-3)' }}>
+          {busqueda.trim() ? 'Ninguna reserva coincide con la búsqueda.' : 'No hay reservas en este filtro.'}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {visibles.map(r => (
@@ -1234,7 +1326,7 @@ function SeccionReservas({ reservas, alExito, alError, alRecargar, confirmar: pe
                 registrado desde la app. Ahora también cuando pagó directo en
                 el mostrador, y se le puede recordar el pago por WhatsApp. */}
             {r.estado === 'pendiente' && (
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {/* También las que el socio marcó como Mercado Pago antes del
                     04/10/2026: se cobran en el mostrador y quedan en efectivo. */}
                 <button onClick={() => confirmar(r)} className="btn btn-primario btn-chico flex-1">
@@ -1250,6 +1342,9 @@ function SeccionReservas({ reservas, alExito, alError, alRecargar, confirmar: pe
                     <IconoWhatsapp size={14} /> Recordar pago
                   </a>
                 )}
+                <button onClick={() => cancelar(r)} className="btn btn-peligro btn-chico" aria-label={`Cancelar la reserva de ${r.alumno}`}>
+                  Cancelar
+                </button>
               </div>
             )}
           </article>

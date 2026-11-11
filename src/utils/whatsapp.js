@@ -19,11 +19,8 @@ export function linkWhatsapp(telefono, mensaje) {
 }
 
 /** Botón de contacto del socio al gimnasio. null si no hay número cargado. */
-export function linkContactoGimnasio() {
-  return linkWhatsapp(
-    NUMERO_GIMNASIO,
-    `Hola! Te escribo desde la app de ${GIMNASIO.nombreCorto}.`
-  )
+export function linkContactoGimnasio(mensaje = `Hola! Te escribo desde la app de ${GIMNASIO.nombreCorto}.`) {
+  return linkWhatsapp(NUMERO_GIMNASIO, mensaje)
 }
 
 const primerNombre = (nombre) => String(nombre || '').trim().split(' ')[0]

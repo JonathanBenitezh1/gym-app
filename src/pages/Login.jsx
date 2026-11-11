@@ -3,11 +3,15 @@ import { useNavigate, Navigate } from 'react-router-dom'
 import { loginUsuario } from '../services/authService'
 import { useAuth } from '../context/AuthContext'
 import { inicioDe } from '../components/RutaProtegida'
-import { IconoOjo, IconoOjoTachado } from '../components/Iconos'
+import { IconoOjo, IconoOjoTachado, IconoWhatsapp } from '../components/Iconos'
+import { linkContactoGimnasio } from '../utils/whatsapp'
 import logoGimnasio from './img/logo.webp'
 import { GIMNASIO } from '../config/gimnasio'
 import { verMotivoSalida, olvidarMotivoSalida } from '../utils/salida'
 import { obtenerVersionLegal } from '../services/legalService'
+
+// Sin número cargado queda en null y el botón no aparece.
+const linkAyuda = linkContactoGimnasio('Hola, olvidé mi contraseña de la app. ¿Me la pueden restablecer?')
 
 export default function Login() {
   const [email, setEmail]       = useState('')
@@ -15,6 +19,9 @@ export default function Login() {
   const [verClave, setVerClave] = useState(false)
   const [error, setError]       = useState('')
   const [cargando, setCargando] = useState(false)
+  // No hay recuperación por email todavía: la restablece el gimnasio desde el
+  // panel. Sin decirlo acá, el socio que la olvidó no tenía por dónde seguir.
+  const [verAyuda, setVerAyuda] = useState(false)
   // Por qué se cerró la sesión, si no fue la persona (utils/salida.js).
   const [aviso] = useState(verMotivoSalida)
   useEffect(() => { olvidarMotivoSalida() }, [])
@@ -134,6 +141,39 @@ export default function Login() {
           <button type="submit" disabled={cargando} className="btn btn-primario btn-bloque mt-1">
             {cargando ? 'Ingresando…' : 'Ingresar'}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setVerAyuda(v => !v)}
+            aria-expanded={verAyuda}
+            aria-controls="ayuda-clave"
+            className="-my-1 inline-flex min-h-11 items-center justify-center text-sm underline-offset-4 hover:underline"
+            style={{ color: 'var(--color-texto-2)' }}
+          >
+            ¿Olvidaste tu contraseña?
+          </button>
+          {verAyuda && (
+            <div
+              id="ayuda-clave"
+              className="aparecer rounded-xl px-4 py-3 text-sm leading-relaxed"
+              style={{ backgroundColor: 'var(--color-elevado)', color: 'var(--color-texto-2)' }}
+            >
+              <p>
+                Pedí en el gimnasio que te la restablezcan. Te dan una contraseña temporal
+                y, al entrar, elegís una nueva.
+              </p>
+              {linkAyuda && (
+                <a
+                  href={linkAyuda}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-contorno btn-chico mt-3"
+                >
+                  <IconoWhatsapp size={14} /> Pedirla por WhatsApp
+                </a>
+              )}
+            </div>
+          )}
         </form>
 
         <p className="mt-6 text-center text-sm" style={{ color: 'var(--color-texto-2)' }}>
