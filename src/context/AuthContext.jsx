@@ -3,8 +3,8 @@ import socket from '../services/socket'
 import { borrarDatosDeLaPuerta } from '../utils/puertaLocal'
 import { olvidarTodo } from '../utils/memoria'
 import { olvidarPrecarga } from '../utils/precarga'
-import { cortarAvisos } from '../utils/avisosCelular'
-import { cerrarSesionEnServidor } from '../utils/salida'
+import { cortarAvisos, sincronizarAvisos } from '../utils/avisosCelular'
+import { cerrarSesionEnServidor, borrarAvisosVistos } from '../utils/salida'
 
 // La versión anterior de la app instalable guardaba las respuestas de la API
 // en esta caché, y lo guardado queda en el teléfono aunque la versión nueva ya
@@ -60,6 +60,17 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('legal-pendiente', marcar)
   }, [])
 
+  // Los avisos al celular, al día con el servidor: una vez por apertura de la
+  // app. Antes lo hacía la campanita, que solo tiene el socio: si en el
+  // teléfono entraba un profe o la recepción, seguían llegando los del
+  // anterior (auditoría del 16/12/2026). Con la clave temporal el servidor
+  // contesta 403 y la app se recarga: se espera a que elija una.
+  const usuarioId = usuario?.id
+  const claveTemporal = Boolean(usuario?.debe_cambiar_password)
+  useEffect(() => {
+    if (usuarioId && !claveTemporal) sincronizarAvisos(usuarioId)
+  }, [usuarioId, claveTemporal])
+
   const guardarSesion = (token, nuevo) => {
     const tokenCambio = localStorage.getItem('token') !== token
     // Otra persona en el mismo teléfono: no ve lo que quedó en pantalla del anterior.
@@ -85,6 +96,7 @@ export function AuthProvider({ children }) {
     olvidarPrecarga()
     localStorage.removeItem('token')
     localStorage.removeItem('usuario')
+    borrarAvisosVistos()
     borrarCacheApiVieja()
     // La lista de socios y las fotos de la puerta se borran salga desde donde
     // salga: antes solo desde el botón de la puerta, y un admin que la usaba

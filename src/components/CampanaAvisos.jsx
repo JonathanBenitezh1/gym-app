@@ -6,7 +6,6 @@ import { useSocketEventos } from '../hooks/useSocketEventos'
 import { IconoCampana } from './Iconos'
 import { armarAvisos } from '../utils/avisos'
 import { recordado, recordar, pedidoReciente, anotarPedido } from '../utils/memoria'
-import { sincronizarAvisos } from '../utils/avisosCelular'
 import { useAuth } from '../context/AuthContext'
 import AvisosCelular from './AvisosCelular'
 
@@ -25,7 +24,8 @@ import AvisosCelular from './AvisosCelular'
  */
 
 // Por persona, no por teléfono: en uno compartido, lo que vio uno no le
-// apagaba el numerito al otro (auditoría del 04/10/2026).
+// apagaba el numerito al otro (auditoría del 04/10/2026). Se borran al salir
+// (utils/salida.js).
 const claveVistos = (usuarioId) => `avisos.vistos.${usuarioId}`
 
 const leerVistos = (usuarioId) => {
@@ -69,8 +69,6 @@ export default function CampanaAvisos() {
 
   // Al cambiar de pantalla, solo si no se pidió hace poco (utils/memoria.js).
   useEffect(() => { if (!pedidoReciente('avisos')) cargar() }, [cargar])
-  // Los avisos al celular, al día con el servidor (una vez por apertura de la app).
-  useEffect(() => { if (usuario?.id) sincronizarAvisos(usuario.id) }, [usuario?.id])
   useSocketEventos({
     cuota_actualizada: cargar,
     cupo_liberado: cargar,

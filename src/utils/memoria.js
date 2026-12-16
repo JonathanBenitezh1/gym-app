@@ -9,6 +9,11 @@
  * Solo en memoria: se pierde al recargar la app y se borra al entrar o salir
  * de una cuenta (AuthContext), para que en un teléfono compartido nadie vea
  * lo del anterior.
+ *
+ * Cada entrada o salida abre una etapa nueva. Un pedido que salió en la etapa
+ * anterior y contesta tarde (wifi lento, el otro ya entró) guardaba acá lo del
+ * que se fue: axiosConfig.js compara la etapa y lo descarta (auditoría del
+ * 16/12/2026).
  */
 
 const memoria = new Map()
@@ -29,4 +34,7 @@ export const pedidoReciente = (clave, ms = 60 * 1000) =>
   Date.now() - (pedidos.get(clave) ?? 0) < ms
 export const anotarPedido = (clave) => { pedidos.set(clave, Date.now()) }
 
-export const olvidarTodo = () => { memoria.clear(); pedidos.clear() }
+let etapa = 0
+export const etapaActual = () => etapa
+
+export const olvidarTodo = () => { etapa++; memoria.clear(); pedidos.clear() }

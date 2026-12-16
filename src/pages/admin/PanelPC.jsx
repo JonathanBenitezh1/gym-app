@@ -21,6 +21,7 @@ import SeccionBiblioteca from './SeccionBiblioteca'
 import BandejaMensajes from '../../components/BandejaMensajes'
 import SelectorTema from '../../components/SelectorTema'
 import { useNoLeidos } from '../../hooks/useNoLeidos'
+import { useSolapaALaVista } from '../../hooks/useSolapaALaVista'
 import { recordado, recordar } from '../../utils/memoria'
 import { precargarAdmin } from '../../utils/precarga'
 import Interruptor from '../../components/Interruptor'
@@ -78,6 +79,7 @@ export default function PanelPC() {
   const [params] = useSearchParams()
   const [seccion, setSeccion]     = useState(() =>
     SECCIONES.some(s => s.id === params.get('seccion')) ? params.get('seccion') : 'panel')
+  const filaSolapas = useSolapaALaVista(seccion)
   const { no_leidos: mensajesSinLeer } = useNoLeidos()
   // El tablero lleva a una sección ya filtrada ("Pidieron plan", "Pendientes").
   const [filtroDe, setFiltroDe]   = useState({})
@@ -199,7 +201,7 @@ export default function PanelPC() {
           </div>
         </div>
 
-        <div className="contenedor-ancho fila-scroll pb-2.5">
+        <div ref={filaSolapas} className="contenedor-ancho fila-scroll pb-2.5">
           {SECCIONES.map(s => (
             <button
               key={s.id}

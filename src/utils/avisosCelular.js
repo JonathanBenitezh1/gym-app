@@ -121,22 +121,30 @@ export async function sincronizarAvisos(usuarioId) {
 }
 
 /**
- * Al cerrar sesión. No espera: toma el token antes de que se borre, y va con
- * fetch y no con axios, para no pasar por el interceptor que cierra la sesión
- * ante un 401.
+ * Al cerrar sesión. Toma el token antes de que se borre, y va con fetch y no
+ * con axios, para no pasar por el interceptor que cierra la sesión ante un 401.
+ *
+ * Los corta en el celular al mismo tiempo que le avisa al servidor. Antes
+ * esperaba la respuesta: sin internet, o si la página se recargaba en el medio
+ * (salida forzada), al celular le seguían llegando los avisos de quien salió
+ * (auditoría del 16/12/2026). Con la suscripción cortada acá, el servidor la
+ * borra en el próximo envío aunque no se haya enterado.
+ *
+ * Devuelve una promesa, para quien tenga que esperar antes de recargar.
  */
 export function cortarAvisos() {
   const token = localStorage.getItem('token')
   olvidarDuenio()
   sincronizado = false
-  if (!('serviceWorker' in navigator)) return
-  suscripcionActual().then(async (sub) => {
+  if (!('serviceWorker' in navigator)) return Promise.resolve()
+  return suscripcionActual().then(async (sub) => {
     if (!sub) return
     if (token) {
-      await fetch(`${API}/avisos/suscripcion`, {
+      fetch(`${API}/avisos/suscripcion`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ endpoint: sub.endpoint })
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+        keepalive: true
       }).catch(() => {})
     }
     await sub.unsubscribe()

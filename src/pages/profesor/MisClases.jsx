@@ -12,6 +12,7 @@ import SeccionRutinas from '../../components/SeccionRutinas'
 import BandejaMensajes from '../../components/BandejaMensajes'
 import SelectorTema from '../../components/SelectorTema'
 import { useNoLeidos } from '../../hooks/useNoLeidos'
+import { useSolapaALaVista } from '../../hooks/useSolapaALaVista'
 import Interruptor from '../../components/Interruptor'
 import SelectorDias from '../../components/SelectorDias'
 import {
@@ -39,6 +40,7 @@ export default function MisClases() {
   const [params] = useSearchParams()
   const [solapa, setSolapa]     = useState(() =>
     SOLAPAS.some(s => s.id === params.get('solapa')) ? params.get('solapa') : 'horarios')
+  const filaSolapas = useSolapaALaVista(solapa)
   const { no_leidos: mensajesSinLeer } = useNoLeidos()
   // Lo último, al instante (utils/memoria.js); se actualiza por detrás.
   const [horarios, setHorarios] = useState(() => recordado('profe.horarios') ?? [])
@@ -89,11 +91,12 @@ export default function MisClases() {
           </div>
         </div>
 
-        <div className="contenedor-ancho fila-scroll pb-2.5">
+        <div ref={filaSolapas} className="contenedor-ancho fila-scroll pb-2.5">
           {SOLAPAS.map(s => (
             <button
               key={s.id}
               onClick={() => setSolapa(s.id)}
+              aria-current={solapa === s.id ? 'page' : undefined}
               className={`pildora ${solapa === s.id ? 'pildora-activa' : ''}`}
             >
               {s.texto}

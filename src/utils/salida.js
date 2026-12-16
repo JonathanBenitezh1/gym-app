@@ -29,6 +29,19 @@ const TEXTOS = {
 
 let saliendo = false
 
+/**
+ * Qué avisos de la campanita ya vio cada uno (CampanaAvisos.jsx): quedaban en
+ * el teléfono después de salir, con el plan y las fechas de esa persona en el
+ * nombre de cada aviso (auditoría del 16/12/2026).
+ */
+export function borrarAvisosVistos() {
+  try {
+    for (const clave of Object.keys(localStorage)) {
+      if (clave.startsWith('avisos.vistos')) localStorage.removeItem(clave)
+    }
+  } catch { /* sin almacenamiento: no hay nada que borrar */ }
+}
+
 export function salidaForzada(motivo, mensaje) {
   // Varios pedidos a la vez pueden dar 401: se sale una sola vez.
   if (saliendo || !localStorage.getItem('token')) return
@@ -37,10 +50,15 @@ export function salidaForzada(motivo, mensaje) {
     sessionStorage.setItem(CLAVE, mensaje || TEXTOS[motivo] || 'Tu sesión se cerró. Iniciá sesión de nuevo.')
   } catch { /* sin mensaje: igual vuelve al ingreso */ }
   // Antes de borrar el token: lo usa para avisarle al servidor.
-  cortarAvisos()
+  const avisos = cortarAvisos()
   localStorage.removeItem('token')
   localStorage.removeItem('usuario')
-  borrarDatosDeLaPuerta().finally(() => { window.location.href = '/' })
+  borrarAvisosVistos()
+  // Se espera a que se corten los avisos al celular, porque la recarga los
+  // dejaba a medias; a lo sumo un segundo y medio, para no trabar la salida.
+  const tope = new Promise(listo => setTimeout(listo, 1500))
+  Promise.allSettled([borrarDatosDeLaPuerta(), Promise.race([avisos, tope])])
+    .then(() => { window.location.href = '/' })
 }
 
 /** El motivo de la última salida forzada, para la pantalla de ingreso. */

@@ -199,6 +199,11 @@ export default function SeccionCuotas({ alExito, alError, confirmar, filtroInici
                         alExito(`Cobrado. ${s.nombre.split(' ')[0]} queda con ${r.plan} hasta el ${fechaCorta(r.cuota_vence)}`)
                       } catch (err) {
                         alError(err.response?.data?.error || 'No pudimos registrar el pago')
+                        // Ya estaba cobrado: se trae el vencimiento de ahora.
+                        if (err.response?.status === 409) {
+                          setAbierto(null)
+                          await cargar()
+                        }
                       }
                     }}
                   />
@@ -283,6 +288,10 @@ function FormCobro({ socio, planes, confirmar, alCobrar, alCancelar, alError }) 
   const [monto, setMonto]   = useState(inicial ? String(inicial.precio) : '')
   const [metodo, setMetodo] = useState('efectivo')
   const [enviando, setEnviando] = useState(false)
+  // El vencimiento que se ve al abrir el cobro. Si para cuando llega ya es
+  // otro, lo cobró alguien más y el servidor no lo cobra dos veces
+  // (auditoría del 16/12/2026).
+  const [venceVisto] = useState(socio.cuota_vence ?? null)
 
   const plan = opciones.find(p => p.id === Number(planId))
 
@@ -305,7 +314,7 @@ function FormCobro({ socio, planes, confirmar, alCobrar, alCancelar, alError }) 
     })
     if (!ok) return
     setEnviando(true)
-    await alCobrar({ plan_id: plan.id, meses, monto: valor, metodo })
+    await alCobrar({ plan_id: plan.id, meses, monto: valor, metodo, vence_visto: venceVisto })
     setEnviando(false)
   }
 

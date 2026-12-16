@@ -10,9 +10,11 @@ const celda = (valor) => {
   // fórmula: un socio que se registraba como =HYPERLINK(...) mandaba el DNI y
   // el teléfono de su fila a otro sitio al abrir el archivo. Con el apóstrofo
   // adelante queda como texto (auditoría del 04/10/2026). Los números no.
+  // También con espacios o renglones antes del signo: algunos programas los
+  // descartan al abrir y queda la fórmula (auditoría del 16/12/2026).
   const texto = typeof valor === 'number'
     ? String(valor).replace('.', ',')
-    : String(valor).replace(/^[=+\-@\t\r]/, "'$&")
+    : String(valor).replace(/^(?=\s*[=+\-@]|[\t\r\n])/, "'")
   // Comillas si trae separadores, comillas o saltos de línea.
   return /[;"\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto
 }

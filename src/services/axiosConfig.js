@@ -1,8 +1,19 @@
 import axios from 'axios'
 import { salidaForzada } from '../utils/salida'
+import { etapaActual } from '../utils/memoria'
+
+// Cada pedido sale marcado con la etapa (utils/memoria.js): quién usa la app.
+axios.interceptors.request.use(config => {
+  config.etapa = etapaActual()
+  return config
+})
 
 axios.interceptors.response.use(
   response => {
+    // Era de la persona anterior en este teléfono. No se contesta nunca: la
+    // pantalla que lo pidió ya no está, y darle un error mostraría un cartel.
+    if (response.config.etapa !== etapaActual()) return new Promise(() => {})
+
     // Términos nuevos sin aceptar, con la sesión abierta de antes: el
     // servidor lo marca en la respuesta y AuthContext interpone la pantalla.
     const legal = Number(response.headers?.['x-legal-pendiente'])
