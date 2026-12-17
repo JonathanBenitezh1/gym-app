@@ -84,6 +84,12 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // La versión nueva toma el control apenas termina de bajar. El plugin
+        // pone estas dos solo con injectRegister automático: sin ellas quedaba
+        // esperando a que se cerraran todas las ventanas, y la PC de la puerta
+        // nunca se cierra (17/12/2026). La recarga la decide actualizacion.js.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         globIgnores: ['icons/**'],
         // Sin caché de la API, a propósito. Antes cada GET a /api se guardaba
